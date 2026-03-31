@@ -1,0 +1,40 @@
+Continuum Consulting — Weekly Team Stand-up
+Monday 30 March 2026, 09:00
+Attendees: Tom (Director), Sarah (Senior Consultant), James (Analyst), Priya (Consultant), Alex (Data Engineer)
+
+---
+
+Tom: Morning everyone. Quick one today — lots on this week. Let's crack on. Sarah, where are we with Hartwell?
+
+Sarah: Yeah, so the deck is about 60% done. I've got the exec summary and the findings section drafted, but I'm still waiting on James for the market benchmarking data before I can finish the recommendations slide. Once I have that I reckon I can have a draft to the team by Wednesday afternoon for a review before it goes to the client Friday.
+
+Tom: James, can you get that to Sarah by end of play tomorrow?
+
+James: Absolutely, I'll have it done by Tuesday close of business.
+
+Tom: Perfect. And Sarah — once the deck is final, can you send it to Rachel at Hartwell ahead of the Friday meeting? She asked for it by Thursday morning ideally so she has time to read through before the call.
+
+Sarah: Yep, will do. I'll aim for Thursday nine AM.
+
+Tom: Good. One other thing on Hartwell — I still don't think we've got full data access sorted. Alex, that's still an outstanding issue isn't it?
+
+Alex: Yeah, their IT team gave me read-only access but I need write permissions for the pipeline to work properly. I'll chase their IT contact today and get that escalated if I don't hear back by tomorrow.
+
+Tom: Great. Right, Meridian kick-off. Priya, you're leading that one.
+
+Priya: Yes — so the kick-off call is pencilled in for Thursday afternoon. I need to send the agenda and pre-read to the client before then. I'm thinking I'll get that out Wednesday. I also need James to pull together a brief on the Meridian sector — nothing too heavy, just enough context for the kick-off conversation.
+
+James: Happy to do that. I'll get it done Wednesday morning so Priya has it before she sends the pre-read.
+
+Tom: Brilliant. Admin stuff — timesheets are due Wednesday as always, please don't be late, finance are chasing me. And I need to share the updated Q2 budget with everyone — I'll send that round by tomorrow so we're all across it before the month end.
+
+Priya: Quick one — are we still doing the team lunch on Friday?
+
+Tom: Yes, still on. I'll book somewhere and send a calendar invite — I'll sort that today.
+
+Sarah: Sounds good. That's everything from me.
+
+Tom: Great. Good week everyone. Speak Friday.
+
+---
+[End of transcript]

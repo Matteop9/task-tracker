@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Task Tracker</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; min-height: 100vh; color: #1e293b; }
+
+/* ── Header ── */
+header {
+  background: #0f172a; color: white;
+  display: flex; align-items: center; padding: 0 1rem; gap: 0.5rem;
+  position: sticky; top: 0; z-index: 100; min-height: 64px;
+}
+.week-info { flex: 1; text-align: center; }
+.week-info h1 { font-size: 1.05rem; font-weight: 600; }
+.week-sub { font-size: 0.72rem; color: #64748b; margin-top: 2px; }
+.nav-btn {
+  background: none; border: 1px solid #334155; color: white;
+  width: 36px; height: 36px; border-radius: 8px; cursor: pointer;
+  font-size: 1.1rem; display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s; flex-shrink: 0;
+}
+.nav-btn:hover { background: #1e293b; }
+.settings-btn {
+  background: none; border: none; color: #94a3b8; cursor: pointer;
+  padding: 6px; border-radius: 6px; font-size: 1.15rem; margin-left: 0.25rem;
+  transition: color 0.15s; line-height: 1;
+}
+.settings-btn:hover { color: white; }
+.mode-badge {
+  font-size: 0.65rem; font-weight: 700; padding: 2px 7px;
+  border-radius: 999px; letter-spacing: 0.04em; flex-shrink: 0;
+}
+.mode-sp    { background: #0ea5e9; color: white; }
+.mode-local { background: #475569; color: white; }
+
+/* ── Main ── */
+main { max-width: 700px; margin: 0 auto; padding: 1.5rem 1rem 5rem; }
+
+/* ── States ── */
+.loading { text-align: center; padding: 3rem; color: #94a3b8; font-size: 0.9rem; }
+.error-state {
+  background: #fee2e2; border-radius: 10px; padding: 1.5rem; text-align: center;
+  color: #991b1b; font-size: 0.875rem;
+}
+.error-state button {
+  margin-top: 0.75rem; padding: 0.4rem 1rem; background: #dc2626; color: white;
+  border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
+}
+
+/* ── KPI strip ── */
+.kpi-strip { display: flex; gap: 0.75rem; margin-bottom: 1.25rem; }
+.kpi-card { flex: 1; background: white; border-radius: 10px; padding: 0.875rem 1rem; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.kpi-num { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.kpi-label { font-size: 0.7rem; color: #64748b; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+.kpi-card.k-total .kpi-num { color: #4f46e5; }
+.kpi-card.k-done  .kpi-num { color: #059669; }
+.kpi-card.k-left  .kpi-num { color: #0f172a; }
+
+/* ── Generated bar ── */
+.gen-bar {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 0.45rem 0.875rem; margin-bottom: 1rem;
+  font-size: 0.78rem; color: #64748b;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+}
+.gen-bar button {
+  font-size: 0.75rem; color: #4f46e5; background: none;
+  border: none; cursor: pointer; text-decoration: underline; padding: 0; white-space: nowrap;
+}
+
+/* ── Owner sections ── */
+.owner-section { margin-bottom: 0.875rem; }
+.owner-header {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1rem;
+  background: white; border-radius: 10px 10px 0 0; border-left: 4px solid var(--c);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08); cursor: pointer; user-select: none;
+}
+.owner-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 700; color: white; flex-shrink: 0;
+}
+.owner-name  { font-weight: 600; font-size: 0.9rem; flex: 1; }
+.owner-tally { font-size: 0.78rem; color: #94a3b8; }
+.owner-chevron { color: #cbd5e1; font-size: 0.7rem; transition: transform 0.2s; }
+.owner-section.collapsed .owner-chevron { transform: rotate(-90deg); }
+.owner-tasks {
+  background: white; border-radius: 0 0 10px 10px;
+  border-left: 4px solid var(--c); box-shadow: 0 1px 3px rgba(0,0,0,0.08); overflow: hidden;
+}
+.owner-section.collapsed .owner-tasks { display: none; }
+
+/* ── Task rows ── */
+.task-row {
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  padding: 0.6rem 1rem; border-top: 1px solid #f1f5f9; transition: background 0.1s;
+}
+.task-row:hover { background: #fafbfc; }
+.task-row.done .task-desc { text-decoration: line-through; color: #94a3b8; }
+.task-check { width: 17px; height: 17px; flex-shrink: 0; cursor: pointer; accent-color: #4f46e5; margin-top: 2px; }
+.task-body { flex: 1; min-width: 0; }
+.task-desc { font-size: 0.875rem; line-height: 1.45; display: block; }
+.done-by { font-size: 0.72rem; color: #94a3b8; margin-top: 2px; }
+.due-badge {
+  font-size: 0.68rem; padding: 2px 7px; border-radius: 999px;
+  font-weight: 600; white-space: nowrap; flex-shrink: 0; margin-top: 2px;
+}
+.due-normal  { background: #f1f5f9; color: #475569; }
+.due-urgent  { background: #fef3c7; color: #92400e; }
+.due-overdue { background: #fee2e2; color: #991b1b; }
+
+/* ── Upload card ── */
+.upload-card { background: white; border-radius: 12px; padding: 1.75rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.upload-card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.375rem; }
+.upload-hint { font-size: 0.85rem; color: #64748b; margin-bottom: 1.25rem; }
+.drop-zone {
+  border: 2px dashed #cbd5e1; border-radius: 8px; padding: 1.75rem;
+  text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+}
+.drop-zone:hover, .drop-zone.dragover { border-color: #4f46e5; background: #f5f3ff; }
+.drop-icon { font-size: 1.75rem; margin-bottom: 0.375rem; }
+.drop-zone p { font-size: 0.85rem; color: #64748b; line-height: 1.5; }
+.browse-link { color: #4f46e5; cursor: pointer; text-decoration: underline; }
+.file-selected { font-size: 0.8rem; color: #059669; margin-top: 0.6rem; }
+.divider { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; color: #94a3b8; font-size: 0.78rem; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: #e2e8f0; }
+.paste-area {
+  width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.875rem;
+  font-size: 0.85rem; font-family: inherit; resize: vertical; min-height: 110px;
+  color: #374151; transition: border-color 0.15s;
+}
+.paste-area:focus { outline: none; border-color: #4f46e5; }
+.generate-btn {
+  width: 100%; margin-top: 1rem; padding: 0.7rem; background: #4f46e5; color: white;
+  border: none; border-radius: 8px; font-size: 0.925rem; font-weight: 600;
+  cursor: pointer; transition: background 0.15s;
+}
+.generate-btn:hover:not(:disabled) { background: #4338ca; }
+.generate-btn:disabled { background: #c7d2fe; cursor: not-allowed; }
+.status-msg { font-size: 0.82rem; text-align: center; margin-top: 0.6rem; color: #64748b; min-height: 1.2em; }
+.status-err { color: #dc2626; }
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+  display: flex; align-items: center; justify-content: center; z-index: 500;
+}
+.modal-overlay.hidden { display: none; }
+.modal { background: white; border-radius: 16px; padding: 2rem; max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+.modal h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: 0.5rem; }
+.modal .m-sub { font-size: 0.85rem; color: #64748b; margin-bottom: 1.25rem; line-height: 1.5; }
+.modal .m-hint { font-size: 0.78rem; color: #94a3b8; margin-top: 0.75rem; }
+.modal .m-hint a { color: #4f46e5; }
+
+/* ── Settings ── */
+.settings-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 200; }
+.settings-overlay.hidden { display: none; }
+.settings-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 300px;
+  background: white; z-index: 201; padding: 1.5rem;
+  box-shadow: -4px 0 24px rgba(0,0,0,0.15); overflow-y: auto;
+}
+.settings-panel.hidden { display: none; }
+.settings-panel h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: space-between; }
+.settings-close { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 1.1rem; line-height: 1; }
+.s-label { font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.06em; display: block; margin-bottom: 0.35rem; }
+.s-sublabel { font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 0.35rem; }
+.settings-panel hr { border: none; border-top: 1px solid #e2e8f0; margin: 1.25rem 0; }
+.s-input {
+  width: 100%; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 0.575rem 0.75rem; font-size: 0.875rem; color: #0f172a;
+  margin-bottom: 0.75rem; transition: border-color 0.15s;
+}
+.s-input:focus { outline: none; border-color: #4f46e5; }
+
+/* ── Shared ── */
+.input-row { display: flex; gap: 0.4rem; margin-bottom: 0.75rem; }
+.input-row input {
+  flex: 1; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 0.575rem 0.75rem; font-size: 0.875rem; color: #0f172a;
+}
+.input-row input:focus { outline: none; border-color: #4f46e5; }
+.btn-eye {
+  background: none; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 0 0.6rem; cursor: pointer; color: #64748b; font-size: 0.9rem;
+  flex-shrink: 0; transition: background 0.15s;
+}
+.btn-eye:hover { background: #f8fafc; }
+.btn-full { width: 100%; padding: 0.6rem; border-radius: 8px; font-size: 0.875rem; font-weight: 600; cursor: pointer; border: none; transition: background 0.15s; }
+.btn-primary { background: #4f46e5; color: white; }
+.btn-primary:hover { background: #4338ca; }
+.btn-danger { background: #fee2e2; color: #b91c1c; margin-top: 0.5rem; }
+.btn-danger:hover { background: #fecaca; }
+
+/* ── SP Setup Guide ── */
+.setup-guide { margin-top: 1rem; }
+.setup-guide summary { font-size: 0.78rem; color: #4f46e5; cursor: pointer; }
+.setup-guide-body { font-size: 0.75rem; color: #475569; margin-top: 0.75rem; line-height: 1.7; }
+.setup-guide-body code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-family: monospace; font-size: 0.8em; }
+.col-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+.col-table th { font-size: 0.7rem; text-align: left; color: #94a3b8; padding: 0 4px 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.col-table td { font-size: 0.73rem; padding: 2px 4px; border-top: 1px solid #f1f5f9; }
+.col-table td:first-child { font-weight: 600; font-family: monospace; }
+</style>
+</head>
+<body>
+
+<!-- API key modal -->
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h2>Welcome to Weekly Task Tracker</h2>
+    <p class="m-sub">Enter your Anthropic API key to get started. It's stored only in your browser and only ever sent to api.anthropic.com.</p>
+    <label class="s-label">API Key</label>
+    <div class="input-row">
+      <input type="password" id="modal-key" placeholder="sk-ant-..." autocomplete="off">
+      <button class="btn-eye" onclick="toggleVis('modal-key')">&#128065;</button>
+    </div>
+    <button class="btn-full btn-primary" onclick="saveModalKey()">Save &amp; Continue</button>
+    <p class="m-hint">Get a key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></p>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="settings-overlay" class="settings-overlay hidden" onclick="closeSettings()"></div>
+<div id="settings-panel" class="settings-panel hidden">
+  <h3>Settings <button class="settings-close" onclick="closeSettings()">&#10005;</button></h3>
+
+  <label class="s-label">Anthropic API Key</label>
+  <div class="input-row">
+    <input type="password" id="settings-key" placeholder="sk-ant-..." autocomplete="off">
+    <button class="btn-eye" onclick="toggleVis('settings-key')">&#128065;</button>
+  </div>
+  <button class="btn-full btn-primary" onclick="saveSettingsKey()">Save Key</button>
+
+  <hr>
+
+  <label class="s-label">SharePoint</label>
+  <label class="s-sublabel">Site URL</label>
+  <div class="input-row" style="margin-bottom:0.5rem">
+    <input type="text" id="sp-url" placeholder="https://company.sharepoint.com/sites/team">
+    <button class="btn-eye" onclick="detectSpUrl()" title="Auto-detect from current URL">&#128269;</button>
+  </div>
+  <label class="s-sublabel">List Name</label>
+  <input type="text" id="sp-list" class="s-input" placeholder="WeeklyTasks">
+  <button class="btn-full btn-primary" onclick="saveSpSettings()">Save SharePoint Settings</button>
+  <button class="btn-full" style="margin-top:0.4rem;padding:0.5rem;border-radius:8px;border:1px solid #e2e8f0;background:white;font-size:0.8rem;cursor:pointer;color:#64748b" onclick="clearSpSettings()">Disconnect SharePoint</button>
+
+  <details class="setup-guide">
+    <summary>SharePoint list setup guide</summary>
+    <div class="setup-guide-body">
+      <p>Create a list named <code>WeeklyTasks</code> on your SharePoint site, then add these columns:</p>
+      <table class="col-table">
+        <tr><th>Column name</th><th>Type</th></tr>
+        <tr><td>WeekISO</td><td>Single line of text</td></tr>
+        <tr><td>TaskId</td><td>Single line of text</td></tr>
+        <tr><td>Owner</td><td>Single line of text</td></tr>
+        <tr><td>TaskDescription</td><td>Multiple lines of text</td></tr>
+        <tr><td>Due</td><td>Single line of text</td></tr>
+        <tr><td>Done</td><td>Yes/No</td></tr>
+        <tr><td>DoneBy</td><td>Single line of text</td></tr>
+        <tr><td>DoneAt</td><td>Date and Time</td></tr>
+        <tr><td>Generated</td><td>Single line of text</td></tr>
+      </table>
+      <p style="margin-top:0.75rem">Host this file in a document library on the <em>same site</em> so SharePoint authentication works automatically.</p>
+    </div>
+  </details>
+
+  <hr>
+
+  <label class="s-label">Data</label>
+  <button class="btn-full btn-danger" onclick="confirmClearAll()">Clear Local Data</button>
+</div>
+
+<!-- App -->
+<header>
+  <button class="nav-btn" onclick="navigate(-1)" title="Previous week">&#8592;</button>
+  <div class="week-info">
+    <h1 id="week-label">—</h1>
+    <div class="week-sub" id="week-sub"></div>
+  </div>
+  <button class="nav-btn" onclick="navigate(1)" title="Next week">&#8594;</button>
+  <span id="mode-badge" class="mode-badge mode-local">Local</span>
+  <button class="settings-btn" onclick="openSettings()" title="Settings">&#9881;</button>
+</header>
+
+<main id="main"></main>
+
+<script>
+'use strict';
+
+// ── Utilities ─────────────────────────────────────────────────────────────
+function localISO(d) {
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function el(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+function slugify(s) { return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'task'; }
+function toggleVis(id) { const e = document.getElementById(id); e.type = e.type === 'password' ? 'text' : 'password'; }
+
+// ── LocalStorage ──────────────────────────────────────────────────────────
+const NS = 'wtt_';
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(NS+k)); } catch { return null; } };
+const lsSet = (k,v) => localStorage.setItem(NS+k, JSON.stringify(v));
+const lsDel = k => localStorage.removeItem(NS+k);
+const lsClear = () => Object.keys(localStorage).filter(k => k.startsWith(NS)).forEach(k => localStorage.removeItem(k));
+const getApiKey = () => localStorage.getItem(NS+'apikey') || '';
+const setApiKey = v => localStorage.setItem(NS+'apikey', v);
+
+// ── SharePoint API ────────────────────────────────────────────────────────
+const SP = {
+  _digest: null, _digestExpiry: 0,
+  _entityType: null,
+  _user: null,
+
+  isActive() { return !!localStorage.getItem(NS+'spurl'); },
+  siteUrl()  { return (localStorage.getItem(NS+'spurl') || '').replace(/\/$/, ''); },
+  listName() { return localStorage.getItem(NS+'splist') || 'WeeklyTasks'; },
+
+  setSiteUrl(v) { localStorage.setItem(NS+'spurl', v.trim().replace(/\/$/, '')); this._entityType = null; this._user = null; },
+  setListName(v) { localStorage.setItem(NS+'splist', v.trim()); this._entityType = null; },
+  clear() { localStorage.removeItem(NS+'spurl'); localStorage.removeItem(NS+'splist'); },
+
+  _listUrl() { return `${this.siteUrl()}/_api/web/lists/getbytitle('${encodeURIComponent(this.listName())}')`; },
+
+  async getDigest() {
+    if (this._digest && Date.now() < this._digestExpiry) return this._digest;
+    const r = await fetch(`${this.siteUrl()}/_api/contextinfo`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Accept': 'application/json;odata=verbose' }
+    });
+    if (!r.ok) throw new Error('Could not authenticate with SharePoint. Make sure the file is hosted on the same site.');
+    const d = await r.json();
+    const info = d.d.GetContextWebInformation;
+    this._digest = info.FormDigestValue;
+    this._digestExpiry = Date.now() + (info.FormDigestTimeoutSeconds - 120) * 1000;
+    return this._digest;
+  },
+
+  async getEntityType() {
+    if (this._entityType) return this._entityType;
+    const r = await fetch(`${this._listUrl()}?$select=ListItemEntityTypeFullName`, {
+      credentials: 'include', headers: { 'Accept': 'application/json;odata=verbose' }
+    });
+    if (!r.ok) throw new Error(`List "${this.listName()}" not found. Check the list name in Settings.`);
+    const d = await r.json();
+    this._entityType = d.d.ListItemEntityTypeFullName;
+    return this._entityType;
+  },
+
+  async getCurrentUser() {
+    if (this._user) return this._user;
+    try {
+      const r = await fetch(`${this.siteUrl()}/_api/web/currentuser`, {
+        credentials: 'include', headers: { 'Accept': 'application/json;odata=verbose' }
+      });
+      if (!r.ok) return null;
+      const d = await r.json();
+      this._user = { title: d.d.Title, email: d.d.Email };
+    } catch { this._user = null; }
+    return this._user;
+  },
+
+  async getTasks(weekISO) {
+    const url = `${this._listUrl()}/items?$filter=WeekISO eq '${weekISO}'&$orderby=Owner,TaskId&$top=500`;
+    const r = await fetch(url, {
+      credentials: 'include', headers: { 'Accept': 'application/json;odata=verbose' }
+    });
+    if (!r.ok) {
+      const body = await r.json().catch(() => ({}));
+      throw new Error(body.error?.message || `SharePoint error ${r.status}`);
+    }
+    const d = await r.json();
+    return d.d.results.map(i => ({
+      id: i.TaskId, spId: i.Id,
+      owner: i.Owner, description: i.TaskDescription,
+      due: i.Due || null, done: i.Done || false,
+      doneBy: i.DoneBy || null, doneAt: i.DoneAt || null,
+      generated: i.Generated || null
+    }));
+  },
+
+  async createTasks(weekISO, tasks, generated) {
+    const [digest, type] = await Promise.all([this.getDigest(), this.getEntityType()]);
+    for (const task of tasks) {
+      const r = await fetch(`${this._listUrl()}/items`, {
+        method: 'POST', credentials: 'include',
+        headers: {
+          'Accept': 'application/json;odata=verbose',
+          'Content-Type': 'application/json;odata=verbose',
+          'X-RequestDigest': digest
+        },
+        body: JSON.stringify({
+          __metadata: { type },
+          Title: `${weekISO}_${task.id}`,
+          WeekISO: weekISO, TaskId: task.id,
+          Owner: task.owner, TaskDescription: task.description,
+          Due: task.due || '', Done: false, DoneBy: '', DoneAt: null,
+          Generated: generated
+        })
+      });
+      if (!r.ok) throw new Error(`Failed to create task "${task.id}": ${r.status}`);
+    }
+  },
+
+  async updateTask(spId, done, doneBy) {
+    const [digest, type] = await Promise.all([this.getDigest(), this.getEntityType()]);
+    const r = await fetch(`${this._listUrl()}/items(${spId})`, {
+      method: 'POST', credentials: 'include',
+      headers: {
+        'Accept': 'application/json;odata=verbose',
+        'Content-Type': 'application/json;odata=verbose',
+        'X-RequestDigest': digest, 'X-HTTP-Method': 'MERGE', 'If-Match': '*'
+      },
+      body: JSON.stringify({
+        __metadata: { type },
+        Done: done,
+        DoneBy: done ? doneBy : '',
+        DoneAt: done ? new Date().toISOString() : null
+      })
+    });
+    if (!r.ok) throw new Error(`Failed to update task: ${r.status}`);
+  },
+
+  async deleteWeekTasks(weekISO) {
+    const tasks = await this.getTasks(weekISO);
+    if (!tasks.length) return;
+    const digest = await this.getDigest();
+    for (const t of tasks) {
+      await fetch(`${this._listUrl()}/items(${t.spId})`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'X-RequestDigest': digest, 'X-HTTP-Method': 'DELETE', 'If-Match': '*' }
+      });
+    }
+  }
+};
+
+// ── Store (async abstraction over SP or localStorage) ─────────────────────
+const Store = {
+  async getWeek(iso) {
+    if (SP.isActive()) {
+      const tasks = await SP.getTasks(iso);
+      if (!tasks.length) return null;
+      const generated = tasks[0]?.generated || lsGet('gen_' + iso) || null;
+      return { tasks, generated };
+    }
+    return lsGet('week_' + iso);
+  },
+
+  async saveTasks(iso, tasks, generated) {
+    if (SP.isActive()) {
+      await SP.createTasks(iso, tasks, generated);
+    } else {
+      lsSet('week_' + iso, { tasks, generated });
+    }
+    lsSet('gen_' + iso, generated);
+  },
+
+  async updateTask(iso, taskId, spId, done) {
+    if (SP.isActive()) {
+      const user = await SP.getCurrentUser();
+      await SP.updateTask(spId, done, user?.title || '');
+    } else {
+      const data = lsGet('week_' + iso);
+      if (!data) return;
+      const task = data.tasks.find(t => t.id === taskId);
+      if (task) { task.done = done; lsSet('week_' + iso, data); }
+    }
+  },
+
+  async deleteWeek(iso) {
+    if (SP.isActive()) await SP.deleteWeekTasks(iso);
+    lsDel('week_' + iso);
+    lsDel('gen_' + iso);
+  }
+};
+
+// ── Week helpers ──────────────────────────────────────────────────────────
+function getMondayISO(d) {
+  const date = d ? new Date(d) : new Date();
+  const day = date.getDay();
+  date.setDate(date.getDate() - (day === 0 ? 6 : day - 1));
+  date.setHours(0, 0, 0, 0);
+  return localISO(date);
+}
+function shiftWeeks(iso, n) {
+  const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n * 7); return localISO(d);
+}
+function fridayISO(mondayISO) {
+  const d = new Date(mondayISO + 'T00:00:00'); d.setDate(d.getDate() + 4); return localISO(d);
+}
+function weekLabel(mondayISO) {
+  const mon = new Date(mondayISO + 'T00:00:00');
+  const fri = new Date(mon); fri.setDate(fri.getDate() + 4);
+  const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `Week of ${fmt(mon)}\u2013${fmt(fri)} ${fri.getFullYear()}`;
+}
+function todayISO() { return localISO(new Date()); }
+function dayOffsetISO(mondayISO, dayName) {
+  const offsets = { monday:0, tuesday:1, wednesday:2, thursday:3, friday:4, saturday:5, sunday:6 };
+  const n = offsets[(dayName||'').toLowerCase()];
+  if (n === undefined) return null;
+  const d = new Date(mondayISO + 'T00:00:00'); d.setDate(d.getDate() + n); return localISO(d);
+}
+function dueBadge(mondayISO, due) {
+  if (!due) return null;
+  const iso = dayOffsetISO(mondayISO, due);
+  if (!iso) return { cls: 'due-normal', label: due };
+  const today = todayISO(), fri = fridayISO(mondayISO);
+  let cls = 'due-normal';
+  if (iso < today) cls = 'due-overdue';
+  else if (iso === fri || iso === today) cls = 'due-urgent';
+  return { cls, label: due };
+}
+function fmtRelative(isoStr) {
+  if (!isoStr) return '';
+  const diff = Date.now() - new Date(isoStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs/24)}d ago`;
+}
+
+// ── Owner colours ─────────────────────────────────────────────────────────
+const PALETTE = ['#4f46e5','#0891b2','#059669','#d97706','#7c3aed','#db2777','#0f766e','#b45309'];
+function ownerColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (name.charCodeAt(i) + ((h << 5) - h)) | 0;
+  return PALETTE[Math.abs(h) % PALETTE.length];
+}
+
+// ── App state ─────────────────────────────────────────────────────────────
+let currentISO = getMondayISO();
+let pendingText = '';
+let cachedWeekData = null;
+let currentUser = null;
+
+// ── Navigation ────────────────────────────────────────────────────────────
+async function navigate(dir) {
+  currentISO = shiftWeeks(currentISO, dir);
+  cachedWeekData = null;
+  await render();
+}
+
+// ── Render ────────────────────────────────────────────────────────────────
+async function render() {
+  document.getElementById('week-label').textContent = weekLabel(currentISO);
+  document.getElementById('week-sub').textContent = currentISO === getMondayISO() ? 'Current week' : '';
+
+  const badge = document.getElementById('mode-badge');
+  badge.textContent = SP.isActive() ? 'SharePoint' : 'Local';
+  badge.className = 'mode-badge ' + (SP.isActive() ? 'mode-sp' : 'mode-local');
+
+  const main = document.getElementById('main');
+
+  if (!cachedWeekData) {
+    main.innerHTML = '<div class="loading">Loading\u2026</div>';
+    try {
+      cachedWeekData = await Store.getWeek(currentISO);
+    } catch (e) {
+      main.innerHTML = `<div class="error-state"><p>${esc(e.message)}</p><button onclick="render()">Retry</button></div>`;
+      return;
+    }
+  }
+
+  main.innerHTML = '';
+  if (cachedWeekData?.tasks?.length > 0) {
+    renderTasks(main, cachedWeekData);
+  } else {
+    renderUpload(main);
+  }
+}
+
+function renderFromCache() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+  if (cachedWeekData?.tasks?.length > 0) renderTasks(main, cachedWeekData);
+  else renderUpload(main);
+}
+
+// ── Task list ─────────────────────────────────────────────────────────────
+function renderTasks(container, data) {
+  const { tasks, generated } = data;
+  const done = tasks.filter(t => t.done).length;
+
+  // Generated bar
+  const bar = el('div', 'gen-bar');
+  const genStr = generated
+    ? new Date(generated).toLocaleString('en-GB', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })
+    : '';
+  const actions = el('div');
+  actions.style.cssText = 'display:flex;gap:0.75rem;align-items:center';
+  if (SP.isActive()) {
+    const btn = document.createElement('button');
+    btn.textContent = '\u21bb Refresh';
+    btn.onclick = refreshTasks;
+    actions.appendChild(btn);
+  }
+  const resetBtn = document.createElement('button');
+  resetBtn.textContent = 'Upload new transcript';
+  resetBtn.onclick = confirmReset;
+  actions.appendChild(resetBtn);
+  bar.innerHTML = `<span>Generated ${esc(genStr)}</span>`;
+  bar.appendChild(actions);
+  container.appendChild(bar);
+
+  // KPI strip
+  const kpi = el('div', 'kpi-strip');
+  kpi.innerHTML = `
+    <div class="kpi-card k-total"><div class="kpi-num">${tasks.length}</div><div class="kpi-label">Total</div></div>
+    <div class="kpi-card k-done"><div class="kpi-num">${done}</div><div class="kpi-label">Done</div></div>
+    <div class="kpi-card k-left"><div class="kpi-num">${tasks.length - done}</div><div class="kpi-label">Remaining</div></div>
+  `;
+  container.appendChild(kpi);
+
+  // Group by owner (Team last)
+  const owners = [...new Set(tasks.map(t => t.owner))].sort((a, b) => {
+    if (a === 'Team' && b !== 'Team') return 1;
+    if (b === 'Team' && a !== 'Team') return -1;
+    return a.localeCompare(b);
+  });
+
+  owners.forEach(owner => {
+    const ownerTasks = tasks.filter(t => t.owner === owner);
+    const color = ownerColor(owner);
+    const doneCount = ownerTasks.filter(t => t.done).length;
+
+    const section = el('div', 'owner-section');
+    section.style.setProperty('--c', color);
+
+    const header = el('div', 'owner-header');
+    header.innerHTML = `
+      <div class="owner-avatar" style="background:${color}">${owner.charAt(0)}</div>
+      <span class="owner-name">${esc(owner)}</span>
+      <span class="owner-tally">${doneCount}/${ownerTasks.length}</span>
+      <span class="owner-chevron">&#9660;</span>
+    `;
+    header.addEventListener('click', () => section.classList.toggle('collapsed'));
+    section.appendChild(header);
+
+    const list = el('div', 'owner-tasks');
+    ownerTasks.forEach(task => {
+      const row = el('div', 'task-row' + (task.done ? ' done' : ''));
+      const badge = dueBadge(currentISO, task.due);
+      const doneByHtml = (task.done && task.doneBy)
+        ? `<div class="done-by">Done by ${esc(task.doneBy)}${task.doneAt ? ' \u00b7 ' + fmtRelative(task.doneAt) : ''}</div>`
+        : '';
+      row.innerHTML = `
+        <input type="checkbox" class="task-check" ${task.done ? 'checked' : ''}>
+        <div class="task-body">
+          <span class="task-desc">${esc(task.description)}</span>
+          ${doneByHtml}
+        </div>
+        ${badge ? `<span class="due-badge ${badge.cls}">${esc(badge.label)}</span>` : ''}
+      `;
+      row.querySelector('.task-check').addEventListener('change', e => {
+        toggleTask(task.id, task.spId || null, e.target.checked);
+      });
+      list.appendChild(row);
+    });
+
+    section.appendChild(list);
+    container.appendChild(section);
+  });
+}
+
+async function toggleTask(id, spId, done) {
+  // Optimistic update
+  if (cachedWeekData) {
+    const task = cachedWeekData.tasks.find(t => t.id === id);
+    if (task) {
+      task.done = done;
+      task.doneBy = done ? (currentUser?.title || null) : null;
+      task.doneAt = done ? new Date().toISOString() : null;
+    }
+  }
+  renderFromCache();
+
+  try {
+    await Store.updateTask(currentISO, id, spId, done);
+  } catch (e) {
+    // Revert on failure
+    if (cachedWeekData) {
+      const task = cachedWeekData.tasks.find(t => t.id === id);
+      if (task) { task.done = !done; task.doneBy = null; task.doneAt = null; }
+    }
+    renderFromCache();
+    alert('Failed to save: ' + e.message);
+  }
+}
+
+async function refreshTasks() {
+  cachedWeekData = null;
+  await render();
+}
+
+async function confirmReset() {
+  if (!confirm('Replace all tasks for this week?')) return;
+  await Store.deleteWeek(currentISO);
+  cachedWeekData = null;
+  await render();
+}
+
+// ── Upload area ───────────────────────────────────────────────────────────
+function renderUpload(container) {
+  pendingText = '';
+  const card = el('div', 'upload-card');
+  card.innerHTML = `
+    <h2>No tasks for this week yet</h2>
+    <p class="upload-hint">Upload the meeting transcript and Claude will extract all action items.</p>
+    <div class="drop-zone" id="drop-zone">
+      <div class="drop-icon">&#128196;</div>
+      <p>Drop transcript file here<br>
+         <span class="browse-link" onclick="document.getElementById('file-input').click()">or browse to upload</span></p>
+    </div>
+    <input type="file" id="file-input" accept=".txt,.vtt,.doc,.docx" style="display:none">
+    <div id="file-name-display"></div>
+    <div class="divider">or paste text below</div>
+    <textarea class="paste-area" id="paste-area" placeholder="Paste meeting transcript here..."></textarea>
+    <button class="generate-btn" id="gen-btn" disabled onclick="generate()">Generate Task List</button>
+    <div class="status-msg" id="status-msg"></div>
+  `;
+  container.appendChild(card);
+
+  const dz = document.getElementById('drop-zone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('dragover'); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+  document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) readFile(e.target.files[0]); });
+  document.getElementById('paste-area').addEventListener('input', e => { pendingText = e.target.value.trim(); syncGenBtn(); });
+}
+
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    pendingText = e.target.result.trim();
+    document.getElementById('paste-area').value = pendingText;
+    document.getElementById('file-name-display').innerHTML = `<div class="file-selected">&#10003; ${esc(file.name)}</div>`;
+    syncGenBtn();
+  };
+  reader.readAsText(file);
+}
+
+function syncGenBtn() {
+  const btn = document.getElementById('gen-btn');
+  if (btn) btn.disabled = !pendingText;
+}
+
+// ── Generate ──────────────────────────────────────────────────────────────
+async function generate() {
+  const apiKey = getApiKey();
+  if (!apiKey) { showModal(); return; }
+
+  const btn = document.getElementById('gen-btn');
+  const status = document.getElementById('status-msg');
+  btn.disabled = true;
+  btn.textContent = 'Generating\u2026';
+  status.textContent = 'Claude is reading the transcript\u2026';
+  status.className = 'status-msg';
+
+  try {
+    const raw = await callClaude(pendingText, apiKey);
+    const seen = {};
+    raw.forEach(t => {
+      if (!t.id) t.id = slugify(t.description);
+      if (seen[t.id]) t.id = t.id + '-' + (++seen[t.id]);
+      else seen[t.id] = 1;
+      t.done = false;
+    });
+
+    const generated = new Date().toISOString();
+    if (SP.isActive()) {
+      status.textContent = `Saving ${raw.length} tasks to SharePoint\u2026`;
+    }
+
+    await Store.saveTasks(currentISO, raw, generated);
+    cachedWeekData = null;
+    pendingText = '';
+    await render();
+  } catch (e) {
+    status.textContent = 'Error: ' + e.message;
+    status.className = 'status-msg status-err';
+    btn.disabled = false;
+    btn.textContent = 'Generate Task List';
+  }
+}
+
+async function callClaude(transcript, apiKey) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 4096,
+      system: `You extract action items from meeting transcripts.
+The transcript may be in Fireflies.ai format (tab-separated speaker_name and sentence columns, one sentence per row) — reconstruct the conversation naturally before extracting tasks.
+Return ONLY a valid JSON array — no markdown, no code fences, no explanation.
+Each element must have exactly: { "id": "<kebab-slug>", "owner": "<first name>", "description": "<clear action>", "due": "<weekday name or null>" }
+Rules:
+- Assign each task to the most likely owner by first name. Use "Team" only for genuinely shared tasks.
+- "due" must be a weekday name (Monday, Tuesday, Wednesday, Thursday, Friday) or null — never use specific dates.
+- IDs must be unique kebab-case slugs (e.g. "send-client-report", "book-meeting-room").
+- Extract BOTH explicit requests ("Sarah, can you...") and implicit commitments made in discussion.`,
+      messages: [{ role: 'user', content: transcript }]
+    })
+  });
+
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => ({}));
+    throw new Error(body.error?.message || `HTTP ${resp.status}`);
+  }
+  const data = await resp.json();
+  const text = data.content[0].text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+  return JSON.parse(text);
+}
+
+// ── API key modal ─────────────────────────────────────────────────────────
+function showModal() { document.getElementById('modal-overlay').classList.remove('hidden'); setTimeout(() => document.getElementById('modal-key').focus(), 50); }
+function hideModal() { document.getElementById('modal-overlay').classList.add('hidden'); }
+function saveModalKey() { const v = document.getElementById('modal-key').value.trim(); if (v) { setApiKey(v); hideModal(); } }
+document.getElementById('modal-key').addEventListener('keydown', e => { if (e.key === 'Enter') saveModalKey(); });
+
+// ── Settings ──────────────────────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('settings-key').value = getApiKey();
+  document.getElementById('sp-url').value = SP.siteUrl();
+  document.getElementById('sp-list').value = SP.listName();
+  document.getElementById('settings-panel').classList.remove('hidden');
+  document.getElementById('settings-overlay').classList.remove('hidden');
+}
+function closeSettings() {
+  document.getElementById('settings-panel').classList.add('hidden');
+  document.getElementById('settings-overlay').classList.add('hidden');
+}
+function saveSettingsKey() { const v = document.getElementById('settings-key').value.trim(); if (v) { setApiKey(v); closeSettings(); } }
+
+function saveSpSettings() {
+  const url = document.getElementById('sp-url').value.trim();
+  const list = document.getElementById('sp-list').value.trim();
+  if (url) SP.setSiteUrl(url); else SP.clear();
+  if (list) SP.setListName(list);
+  cachedWeekData = null;
+  closeSettings();
+  render();
+}
+
+function clearSpSettings() {
+  SP.clear();
+  cachedWeekData = null;
+  closeSettings();
+  render();
+}
+
+function detectSpUrl() {
+  const m = window.location.href.match(/^(https:\/\/[^\/]+(?:\/(?:sites|teams)\/[^\/]+)?)/i);
+  if (m) document.getElementById('sp-url').value = m[1];
+  else alert('Could not detect a SharePoint URL. Enter it manually.');
+}
+
+function confirmClearAll() {
+  if (!confirm('Clear all local data and API key?')) return;
+  lsClear(); localStorage.removeItem(NS+'apikey');
+  closeSettings(); render(); showModal();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+window.addEventListener('unhandledrejection', evt => {
+  const main = document.getElementById('main');
+  if (main && !main.querySelector('.error-state')) {
+    main.innerHTML = `<div class="error-state"><p><strong>Error:</strong> ${esc(String(evt.reason?.message || evt.reason))}</p><button onclick="location.reload()">Reload</button></div>`;
+  }
+});
+
+(async () => {
+  try {
+    if (!getApiKey()) showModal();
+    if (SP.isActive()) currentUser = await SP.getCurrentUser().catch(() => null);
+    await render();
+  } catch (e) {
+    const main = document.getElementById('main');
+    if (main) main.innerHTML = `<div class="error-state"><p><strong>Error:</strong> ${esc(e.message)}</p><button onclick="location.reload()">Reload</button></div>`;
+  }
+})();
+</script>
+</body>
+</html>
